@@ -56,10 +56,9 @@ typings/
 .yarn-integrity
 
 # dotenv environment variables file
-.env
 
 # next.js build output
 .next
 
 # VSCode
-.vscode/
+config.bat
