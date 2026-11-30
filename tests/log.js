@@ -592,6 +592,57 @@ describe('Log', () => {
 
 			sinon.assert.calledOnceWithExactly(FirehoseInstance.prototype.putRecords, [formatLog(expectedLog, 'some-client')]);
 		});
+
+		it('Should not send logs to Firehose when no logs are received', async () => {
+
+			const result = await Log.sendToTrace([]);
+
+			assert.strictEqual(result, undefined);
+
+			sinon.assert.notCalled(axios.post);
+			sinon.assert.notCalled(FirehoseInstance.prototype.putRecords);
+		});
+
+		it('Should send logs to Firehose using the current date when dateCreated is not received', async () => {
+
+			const { log, ...minimalLog } = sampleLog;
+
+			await Log.sendToTrace([{
+				...minimalLog,
+				client: 'some-client'
+			}]);
+
+			sinon.assert.notCalled(axios.post);
+
+			sinon.assert.calledOnceWithExactly(FirehoseInstance.prototype.putRecords, [{
+				...minimalLog,
+				client: 'some-client',
+				sendToTraceDelay: 0,
+				dateCreated: now.toISOString()
+			}]);
+		});
+
+		it('Should send logs to Firehose parsing dateCreated when it is received as string', async () => {
+
+			const { log, ...minimalLog } = sampleLog;
+
+			const dateCreated = new Date(now.getTime() - 5000).toISOString();
+
+			await Log.sendToTrace([{
+				...minimalLog,
+				client: 'some-client',
+				dateCreated
+			}]);
+
+			sinon.assert.notCalled(axios.post);
+
+			sinon.assert.calledOnceWithExactly(FirehoseInstance.prototype.putRecords, [{
+				...minimalLog,
+				client: 'some-client',
+				sendToTraceDelay: 5,
+				dateCreated
+			}]);
+		});
 	});
 
 	describe('Hide fields from Log', () => {

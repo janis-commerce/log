@@ -189,6 +189,44 @@ describe('Firehose Instance', () => {
 			assertAssumeRole();
 		});
 
+		it('Should truncate log using AWS_LAMBDA_FUNCTION_NAME as functionName when JANIS_FUNCTION_NAME is not set', async () => {
+
+			delete process.env.JANIS_FUNCTION_NAME;
+			delete process.env.JANIS_API_REQUEST_LOG_ID;
+			process.env.AWS_LAMBDA_FUNCTION_NAME = 'some-aws-function-name';
+
+			const log = {
+				...sampleLog,
+				log: { text: 'a'.repeat(1100000) }
+			};
+
+			const formattedLog = formatLogForFirehose({
+				...sampleLog,
+				log: {
+					truncated: true,
+					functionName: 'some-aws-function-name'
+				}
+			});
+
+			await firehoseInstance.putRecords([log]);
+
+			assertPutRecordBatch([[formattedLog]]);
+			assertAssumeRole();
+		});
+
+		it('Should not call Firehose putRecordBatch when no logs are received', async () => {
+
+			const result = await firehoseInstance.putRecords([]);
+
+			assert.deepStrictEqual(result, {
+				successCount: 0,
+				failedCount: 0
+			});
+
+			sinon.assert.notCalled(Firehose.prototype.putRecordBatch);
+			assertAssumeRole();
+		});
+
 		it('Should create batches with up to 500 records', async () => {
 
 			const logs = [];
